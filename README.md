@@ -1,14 +1,11 @@
-# Protocol Fitness V7.2 - Login Online
+# Protocol Fitness V7.2.1
 
-Esta etapa conecta o protótipo ao Supabase Auth.
+Correção de conexão do login online:
 
-## Incluído
-- Login real por e-mail e senha
-- Perfil e função carregados da tabela `profiles`
-- Sessão persistente no navegador
-- Logout real
-- Recuperação de senha
-- Redirecionamento compatível com GitHub Pages
+- URL oficial do projeto Supabase conferida;
+- chave publicável configurada;
+- cliente Supabase incluído localmente, sem depender do CDN externo;
+- cache atualizado para `protocol-fitness-v7-2-1`;
+- login, logout, perfil, recuperação e atualização de senha mantidos.
 
-## Observação
-Os painéis e dados demonstrativos de treino ainda usam armazenamento local. A sincronização das tabelas de alunos, programas, sessões e medidas entra na próxima etapa.
+Extraia o ZIP e envie todos os arquivos internos ao repositório `protocol-fitness-v7-teste`.

@@ -73,7 +73,7 @@
     const msg=String(err?.message||err||'Erro de autenticação');
     if(/invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.';
     if(/email not confirmed/i.test(msg)) return 'Confirme o e-mail antes de entrar.';
-    if(/network|fetch/i.test(msg)) return 'Não foi possível conectar ao servidor. Verifique a internet.';
+    if(/network|fetch|falha de rede/i.test(msg)) return 'Não foi possível acessar o Supabase. Atualize a página com Ctrl + F5 e tente novamente.';
     return msg;
   }
   function showLoginError(message){ clearLoginError(); const p=document.createElement('p'); p.id='loginError'; p.className='login-error'; p.textContent=message; $('#loginForm').appendChild(p); }
@@ -205,6 +205,6 @@
     if(event==='PASSWORD_RECOVERY') setTimeout(openPasswordRecovery,0);
     if(event==='SIGNED_OUT'){authUser=null;authProfile=null;setSession(null);}
   });
-  if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=7.2.0').catch(()=>{}));
+  if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=7.2.1').catch(()=>{}));
   bootstrapAuth();
 })();
