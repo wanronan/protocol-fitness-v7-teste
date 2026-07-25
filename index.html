@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090c11">
-  <meta name="description" content="Protocol Fitness V7.1: protótipo de plataforma para treinador e alunos.">
-  <title>Protocol Fitness V7</title>
-  <link rel="manifest" href="manifest.json?v=7.1.0">
+  <meta name="description" content="Protocol Fitness V7.2: login real e plataforma online para treinador e alunos.">
+  <title>Protocol Fitness V7.2</title>
+  <link rel="manifest" href="manifest.json?v=7.2.0">
   <link rel="icon" href="assets/icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/app.css?v=7.1.0">
+  <link rel="stylesheet" href="css/app.css?v=7.2.0">
 </head>
 <body>
   <div id="toast" class="toast" role="status"></div>
@@ -24,24 +24,20 @@
       </div>
       <div class="login-grid">
         <article class="login-copy">
-          <span class="eyebrow">V7.1 • PROTÓTIPO NAVEGÁVEL</span>
+          <span class="eyebrow">V7.2 • LOGIN ONLINE</span>
           <h1>Treino, alunos e evolução no mesmo <span>painel.</span></h1>
-          <p>A versão atual continua intacta. Esta é uma área de teste separada para validar o fluxo de treinador e aluno antes de conectar contas e banco online.</p>
+          <p>A versão de teste agora usa autenticação real do Supabase. Entre com a conta criada no painel para acessar o perfil correto.</p>
           <div class="feature-pills"><span>Editor de treino</span><span>Painel do aluno</span><span>Relatórios</span><span>Modelos</span></div>
         </article>
         <article class="login-card">
-          <div class="login-card-head"><span class="eyebrow">ACESSO DEMONSTRATIVO</span><h2>Entrar na plataforma</h2><p>Escolha um perfil para explorar.</p></div>
+          <div class="login-card-head"><span class="eyebrow">ACESSO SEGURO</span><h2>Entrar na plataforma</h2><p>Use o e-mail e a senha cadastrados no Supabase.</p></div>
           <form id="loginForm">
-            <label><span>E-mail</span><input id="loginEmail" type="email" value="treinador@protocol.com" required></label>
-            <label><span>Senha</span><div class="password-field"><input id="loginPassword" type="password" value="123456" required><button type="button" id="togglePassword">Ver</button></div></label>
-            <div class="role-selector" role="radiogroup" aria-label="Perfil de acesso">
-              <button type="button" class="role-option active" data-login-role="trainer"><b>Treinador</b><small>Gestão de alunos e treinos</small></button>
-              <button type="button" class="role-option" data-login-role="student"><b>Aluno</b><small>Treino e evolução pessoal</small></button>
-            </div>
-            <button class="primary-button full" type="submit">Entrar no protótipo <span>→</span></button>
+            <label><span>E-mail</span><input id="loginEmail" type="email" value="wandersonronan@gmail.com" autocomplete="email" required></label>
+            <label><span>Senha</span><div class="password-field"><input id="loginPassword" type="password" autocomplete="current-password" required><button type="button" id="togglePassword">Ver</button></div></label>
+            <button class="primary-button full" id="loginButton" type="submit">Entrar <span>→</span></button>
           </form>
-          <div class="demo-row"><button id="demoTrainer" type="button">Preencher treinador</button><button id="demoStudent" type="button">Preencher aluno</button></div>
-          <p class="prototype-note"><span>●</span> Nenhuma senha real é usada nesta versão.</p>
+          <div class="demo-row single"><button id="forgotPassword" type="button">Esqueci minha senha</button></div>
+          <p class="prototype-note online"><span>●</span> Autenticação online ativa. Os dados de treino serão sincronizados nas próximas etapas.</p>
         </article>
       </div>
     </div>
@@ -50,9 +46,9 @@
   <div id="platform" class="platform hidden">
     <aside class="sidebar" id="sidebar">
       <a class="side-brand" href="#" data-route="dashboard"><img src="assets/icons/protocol-fitness-logo.png" alt=""><span><strong>PROTOCOL</strong><small>FITNESS V7</small></span></a>
-      <div class="role-card"><span id="roleAvatar">TR</span><div><strong id="roleName">Treinador</strong><small id="roleSubtitle">Painel profissional</small></div><button id="switchRole" title="Trocar perfil">⇄</button></div>
+      <div class="role-card"><span id="roleAvatar">TR</span><div><strong id="roleName">Treinador</strong><small id="roleSubtitle">Painel profissional</small></div><button id="switchRole" class="hidden" title="Perfil definido pela conta">⇄</button></div>
       <nav id="mainNav" class="side-nav"></nav>
-      <div class="sidebar-foot"><div class="sync-status"><i></i><span>Protótipo local</span></div><button id="logoutBtn">Sair</button></div>
+      <div class="sidebar-foot"><div class="sync-status online"><i></i><span>Supabase conectado</span></div><button id="logoutBtn">Sair</button></div>
     </aside>
 
     <div class="workspace">
@@ -70,7 +66,9 @@
   <div id="modalOverlay" class="modal-overlay hidden"><div id="modal" class="modal"></div></div>
   <div id="restTimer" class="rest-timer hidden"><div><small>DESCANSO • <span id="timerExercise">Exercício</span></small><strong id="timerValue">01:30</strong></div><div class="timer-controls"><button data-timer-delta="-15">−15s</button><button id="pauseTimer">Pausar</button><button data-timer-delta="15">+15s</button><button id="closeTimer">×</button></div></div>
 
-  <script src="js/data.js?v=7.1.0"></script>
-  <script src="js/app.js?v=7.1.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js?v=7.2.0"></script>
+  <script src="js/data.js?v=7.2.0"></script>
+  <script src="js/app.js?v=7.2.0"></script>
 </body>
 </html>

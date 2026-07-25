@@ -16,7 +16,9 @@
     trainer:[['dashboard','Visão geral'],['students','Alunos'],['editor','Editor de treinos'],['templates','Modelos'],['reports','Relatórios'],['settings','Configurações']],
     student:[['dashboard','Início'],['workout','Treino'],['evolution','Evolução'],['calendar','Calendário'],['settings','Configurações']]
   };
-  let selectedLoginRole='trainer', timerSeconds=90, timerInterval=null, timerPaused=false;
+  let timerSeconds=90, timerInterval=null, timerPaused=false;
+  let authUser=null, authProfile=null;
+  const db=window.PF_SUPABASE;
   let app = loadState();
 
   function defaultState(){
@@ -32,14 +34,69 @@
   function session(){ try{return JSON.parse(localStorage.getItem(SESSION)||'null');}catch{return null;} }
   function setSession(value){ value?localStorage.setItem(SESSION,JSON.stringify(value)):localStorage.removeItem(SESSION); }
   function toast(message){ const el=$('#toast'); el.textContent=message; el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),2600); }
-  function currentRole(){ return session()?.role || 'trainer'; }
+  function currentRole(){ return authProfile?.role || session()?.role || 'student'; }
   function currentStudentId(){ return session()?.studentId || 'aluna-01'; }
   function studentById(id){ return app.students.find(s=>s.id===id); }
   function planFor(id){ return app.plans[id] || clone(DATA.workouts); }
   function title(route,role){ const labels={dashboard:role==='trainer'?['VISÃO GERAL','Painel do treinador']:['HOJE','Seu protocolo'],students:['GESTÃO','Alunos'],editor:['PROGRAMAÇÃO','Editor de treinos'],templates:['BIBLIOTECA','Modelos de protocolo'],reports:['ANÁLISES','Relatórios'],settings:['SISTEMA','Configurações'],workout:['SESSÃO','Treino do dia'],evolution:['ACOMPANHAMENTO','Evolução corporal'],calendar:['FREQUÊNCIA','Calendário de treinos']}; return labels[route]||['PROTOCOL FITNESS','V7']; }
-  function login(role){ const studentId=role==='student'?'aluna-01':null; setSession({role,studentId}); $('#loginScreen').classList.add('hidden'); $('#platform').classList.remove('hidden'); setupShell(); navigate('dashboard'); }
-  function logout(){ setSession(null); $('#platform').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); $('#sidebar').classList.remove('open'); }
-  function setupShell(){ const role=currentRole(); const trainer=role==='trainer'; $('#roleAvatar').textContent=trainer?'TR':'A1'; $('#roleName').textContent=trainer?'Treinador':'Aluna 01'; $('#roleSubtitle').textContent=trainer?'Painel profissional':'Área do aluno'; $('#profileInitials').textContent=trainer?'TR':'A1'; $('#profileName').textContent=trainer?'Treinador':'Aluna 01'; $('#profileRole').textContent=trainer?'Administrador':'Aluno'; $('#mainNav').innerHTML=nav[role].map(([r,label],i)=>`<button class="nav-link ${i===0?'active':''}" data-route="${r}"><span>${icons[r]}</span>${label}</button>`).join(''); $$('[data-route]').forEach(b=>b.onclick=e=>{e.preventDefault();navigate(b.dataset.route)}); }
+  async function loadAuthProfile(user){
+    const {data,error}=await db.from('profiles').select('id, full_name, role, active, avatar_url, phone').eq('id',user.id).single();
+    if(error) throw error;
+    if(!data?.active) throw new Error('Esta conta está inativa.');
+    return data;
+  }
+  function initials(name){ return String(name||'Usuário').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase(); }
+  function showPlatform(){
+    const role=currentRole();
+    setSession({role,userId:authUser?.id||null,email:authUser?.email||'',name:authProfile?.full_name||'',studentId:role==='student'?'aluna-01':null});
+    $('#loginScreen').classList.add('hidden'); $('#platform').classList.remove('hidden'); setupShell(); navigate('dashboard');
+  }
+  async function login(){
+    const email=$('#loginEmail').value.trim(); const password=$('#loginPassword').value; const btn=$('#loginButton');
+    clearLoginError(); btn.classList.add('login-button-loading'); btn.disabled=true; btn.innerHTML='Entrando…';
+    try{
+      const {data,error}=await db.auth.signInWithPassword({email,password});
+      if(error) throw error;
+      authUser=data.user; authProfile=await loadAuthProfile(authUser); showPlatform(); toast('Login realizado com sucesso.');
+    }catch(err){ showLoginError(authMessage(err)); }
+    finally{ btn.classList.remove('login-button-loading'); btn.disabled=false; btn.innerHTML='Entrar <span>→</span>'; }
+  }
+  async function logout(){
+    await db.auth.signOut(); authUser=null; authProfile=null; setSession(null); $('#platform').classList.add('hidden'); $('#loginScreen').classList.remove('hidden'); $('#sidebar').classList.remove('open'); $('#loginPassword').value='';
+  }
+  function setupShell(){
+    const role=currentRole(), trainer=role==='trainer'; const name=authProfile?.full_name || (trainer?'Treinador':'Aluno'); const ini=initials(name);
+    $('#roleAvatar').textContent=ini; $('#roleName').textContent=name; $('#roleSubtitle').textContent=trainer?'Painel profissional':'Área do aluno'; $('#profileInitials').textContent=ini; $('#profileName').textContent=name; $('#profileRole').textContent=trainer?'Treinador administrador':'Aluno';
+    $('#mainNav').innerHTML=nav[role].map(([r,label],i)=>`<button class="nav-link ${i===0?'active':''}" data-route="${r}"><span>${icons[r]}</span>${label}</button>`).join(''); $$('[data-route]').forEach(b=>b.onclick=e=>{e.preventDefault();navigate(b.dataset.route)});
+  }
+  function authMessage(err){
+    const msg=String(err?.message||err||'Erro de autenticação');
+    if(/invalid login credentials/i.test(msg)) return 'E-mail ou senha incorretos.';
+    if(/email not confirmed/i.test(msg)) return 'Confirme o e-mail antes de entrar.';
+    if(/network|fetch/i.test(msg)) return 'Não foi possível conectar ao servidor. Verifique a internet.';
+    return msg;
+  }
+  function showLoginError(message){ clearLoginError(); const p=document.createElement('p'); p.id='loginError'; p.className='login-error'; p.textContent=message; $('#loginForm').appendChild(p); }
+  function clearLoginError(){ $('#loginError')?.remove(); }
+  async function requestPasswordReset(){
+    const email=$('#loginEmail').value.trim(); if(!email) return showLoginError('Digite seu e-mail para recuperar a senha.');
+    clearLoginError();
+    const redirectTo=window.location.origin+window.location.pathname;
+    const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+    if(error) return showLoginError(authMessage(error));
+    toast('E-mail de recuperação enviado.');
+  }
+  function openPasswordRecovery(){
+    showModal(`<span class="eyebrow">NOVA SENHA</span><h2>Atualizar senha</h2><form id="passwordResetForm" class="password-reset-form"><p>Digite a nova senha para concluir a recuperação.</p><label><span>Nova senha</span><input class="form-control" id="newPassword" type="password" minlength="8" required></label><label><span>Confirmar senha</span><input class="form-control" id="confirmPassword" type="password" minlength="8" required></label><button class="primary-button full" type="submit">Salvar nova senha</button></form>`);
+    $('#passwordResetForm').onsubmit=async e=>{e.preventDefault();const a=$('#newPassword').value,b=$('#confirmPassword').value;if(a!==b)return toast('As senhas não conferem.');const {error}=await db.auth.updateUser({password:a});if(error)return toast(authMessage(error));closeModal();toast('Senha atualizada. Entre novamente.');await logout();};
+  }
+  async function bootstrapAuth(){
+    try{
+      const {data,error}=await db.auth.getSession(); if(error) throw error;
+      if(data.session?.user){ authUser=data.session.user; authProfile=await loadAuthProfile(authUser); showPlatform(); }
+      else{ $('#loginScreen').classList.remove('hidden'); $('#platform').classList.add('hidden'); }
+    }catch(err){ setSession(null); showLoginError(authMessage(err)); }
+  }
   function navigate(route){ const role=currentRole(); if(!nav[role].some(n=>n[0]===route)) route='dashboard'; const [eye,name]=title(route,role); $('#pageEyebrow').textContent=eye; $('#pageTitle').textContent=name; $$('.nav-link').forEach(n=>n.classList.toggle('active',n.dataset.route===route)); $('#sidebar').classList.remove('open'); const renderers=role==='trainer'?trainerViews:studentViews; renderers[route](); window.scrollTo({top:0,behavior:'smooth'}); }
 
   const trainerViews={
@@ -132,13 +189,10 @@
   function renderTimer(){ $('#timerValue').textContent=`${String(Math.floor(timerSeconds/60)).padStart(2,'0')}:${String(timerSeconds%60).padStart(2,'0')}`;$('#pauseTimer').textContent=timerPaused?'Continuar':'Pausar'; }
 
   // Login and global events.
-  $$('[data-login-role]').forEach(b=>b.onclick=()=>{selectedLoginRole=b.dataset.loginRole;$$('[data-login-role]').forEach(x=>x.classList.toggle('active',x===b));$('#loginEmail').value=selectedLoginRole==='trainer'?'treinador@protocol.com':'aluno@protocol.com';});
-  $('#demoTrainer').onclick=()=>{$('[data-login-role="trainer"]').click();$('#loginPassword').value='123456';};
-  $('#demoStudent').onclick=()=>{$('[data-login-role="student"]').click();$('#loginPassword').value='123456';};
   $('#togglePassword').onclick=()=>{const i=$('#loginPassword');i.type=i.type==='password'?'text':'password';$('#togglePassword').textContent=i.type==='password'?'Ver':'Ocultar';};
-  $('#loginForm').onsubmit=e=>{e.preventDefault();login(selectedLoginRole);};
+  $('#loginForm').onsubmit=e=>{e.preventDefault();login();};
+  $('#forgotPassword').onclick=requestPasswordReset;
   $('#logoutBtn').onclick=logout;
-  $('#switchRole').onclick=()=>{const role=currentRole()==='trainer'?'student':'trainer';setSession({role,studentId:role==='student'?'aluna-01':null});setupShell();navigate('dashboard');toast(`Modo ${role==='trainer'?'treinador':'aluno'} ativado.`);};
   $('#mobileMenu').onclick=()=>$('#sidebar').classList.toggle('open');
   $('#closeDrawer').onclick=closeDrawer;$('#drawerOverlay').onclick=closeDrawer;$('#modalOverlay').onclick=e=>{if(e.target.id==='modalOverlay')closeModal();};
   $('#quickBackup').onclick=exportBackup;
@@ -147,6 +201,10 @@
   $('#pauseTimer').onclick=()=>{timerPaused=!timerPaused;renderTimer();};
   $('#closeTimer').onclick=()=>{$('#restTimer').classList.add('hidden');clearInterval(timerInterval);};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDrawer();closeModal();}});
-  if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=7.1.0').catch(()=>{}));
-  const s=session(); if(s){$('#loginScreen').classList.add('hidden');$('#platform').classList.remove('hidden');setupShell();navigate('dashboard');}
+  db.auth.onAuthStateChange((event,sbSession)=>{
+    if(event==='PASSWORD_RECOVERY') setTimeout(openPasswordRecovery,0);
+    if(event==='SIGNED_OUT'){authUser=null;authProfile=null;setSession(null);}
+  });
+  if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js?v=7.2.0').catch(()=>{}));
+  bootstrapAuth();
 })();

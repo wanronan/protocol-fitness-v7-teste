@@ -1,4 +1,1 @@
-Protocol Fitness V7.1 Prototype
-Build: 2026-07-24
-Storage: localStorage
-Backend: demonstrativo, não conectado
+7.2.0-login-online
